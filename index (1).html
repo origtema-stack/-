@@ -1,0 +1,714 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Эхо -- живой ИИ-друг</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0a1a 0%, #111133 50%, #0d0d28 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            padding: 16px;
+        }
+
+        /* Звёздный фон */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #eee, transparent),
+                radial-gradient(2px 2px at 40px 70px, #fff, transparent),
+                radial-gradient(1px 1px at 90px 40px, #ddd, transparent),
+                radial-gradient(1px 1px at 130px 80px, #fff, transparent),
+                radial-gradient(2px 2px at 160px 30px, #eee, transparent);
+            background-size: 200px 100px;
+            animation: stars 120s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @keyframes stars {
+            from { background-position: 0 0; }
+            to { background-position: -200px 100px; }
+        }
+
+        .app {
+            width: 100%;
+            max-width: 580px;
+            height: 750px;
+            background: rgba(18, 18, 40, 0.95);
+            border-radius: 32px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 
+                0 20px 60px rgba(100, 80, 255, 0.15),
+                0 0 0 1px rgba(255, 255, 255, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.03);
+            overflow: hidden;
+            backdrop-filter: blur(20px);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* === ЭКРАН ВЫБОРА РЕЖИМА === */
+        .mode-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            padding: 40px 30px;
+            gap: 24px;
+            text-align: center;
+        }
+        .mode-screen.hidden {
+            display: none;
+        }
+        .mode-screen .logo {
+            font-size: 4rem;
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .mode-screen h2 {
+            color: #e0dfff;
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+        .mode-screen p {
+            color: #9898c0;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .mode-cards {
+            display: flex;
+            gap: 16px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .mode-card {
+            flex: 1;
+            background: rgba(25, 25, 50, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 24px 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            color: #d0d0f0;
+        }
+        .mode-card:hover {
+            border-color: #7f6bef;
+            background: rgba(40, 40, 70, 0.9);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(100, 80, 255, 0.2);
+        }
+        .mode-card .icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        .mode-card h3 {
+            font-size: 1.1rem;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+        .mode-card .price {
+            font-size: 0.85rem;
+            color: #a0a0d0;
+        }
+        .mode-card .badge {
+            display: inline-block;
+            background: #ff6b6b;
+            color: white;
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 12px;
+            margin-top: 6px;
+            font-weight: 600;
+        }
+        .mode-card.premium .badge {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            color: #1a1a2e;
+        }
+
+        /* === ОСНОВНОЙ ЧАТ (скрыт по умолчанию) === */
+        .chat-screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+        .chat-screen.active {
+            display: flex;
+        }
+
+        .header {
+            background: rgba(22, 22, 45, 0.9);
+            padding: 16px 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header h1 {
+            color: #b79eff;
+            font-size: 1.3rem;
+            letter-spacing: -0.3px;
+        }
+        .header .mode-badge {
+            font-size: 0.65rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        .mode-badge.free {
+            background: #2a2a50;
+            color: #a0a0d0;
+        }
+        .mode-badge.premium {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            color: #1a1a2e;
+        }
+        .back-btn {
+            background: none;
+            border: none;
+            color: #8888bb;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 8px;
+            transition: 0.2s;
+        }
+        .back-btn:hover {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+        }
+        .sub {
+            font-size: 0.7rem;
+            color: #8b8bb0;
+            margin-top: 2px;
+        }
+
+        .chat {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: rgba(14, 14, 28, 0.6);
+        }
+        .chat::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat::-webkit-scrollbar-thumb {
+            background: #3a3a66;
+            border-radius: 10px;
+        }
+
+        .msg {
+            max-width: 86%;
+            padding: 10px 15px;
+            border-radius: 22px;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            word-break: break-word;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #3a3a70, #4a4a80);
+            color: #eef5ff;
+            border-bottom-right-radius: 6px;
+        }
+        .msg.ai {
+            align-self: flex-start;
+            background: rgba(26, 26, 46, 0.9);
+            color: #dedeff;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom-left-radius: 6px;
+        }
+
+        .typing {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            margin: 4px 16px;
+            background: rgba(26, 26, 46, 0.8);
+            width: fit-content;
+            border-radius: 40px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .dot {
+            width: 7px;
+            height: 7px;
+            background: #b79eff;
+            border-radius: 50%;
+            animation: pulse 1.2s infinite;
+        }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes pulse {
+            0%, 60%, 100% { opacity: 0.5; transform: scale(0.8); }
+            30% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .input-area {
+            padding: 12px 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            background: rgba(18, 18, 42, 0.9);
+            display: flex;
+            gap: 10px;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px 16px;
+            background: rgba(10, 10, 24, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #f0f0ff;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            outline: none;
+            font-family: inherit;
+        }
+        .input-area input:focus {
+            border-color: #b79eff;
+            box-shadow: 0 0 8px rgba(140, 120, 255, 0.3);
+        }
+        .input-area button {
+            width: 44px;
+            height: 44px;
+            border-radius: 44px;
+            background: linear-gradient(135deg, #7f6bef, #6a5acd);
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .input-area button:active {
+            transform: scale(0.94);
+            background: #9f8eff;
+        }
+        .input-area button:disabled {
+            opacity: 0.4;
+        }
+
+        /* === МОДАЛЬНОЕ ОКНО ОПЛАТЫ === */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal {
+            background: #1a1a35;
+            border-radius: 24px;
+            padding: 30px;
+            text-align: center;
+            max-width: 380px;
+            width: 90%;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        .modal h3 {
+            color: #ffd700;
+            font-size: 1.4rem;
+            margin-bottom: 8px;
+        }
+        .modal p {
+            color: #b0b0d0;
+            font-size: 0.85rem;
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+        .modal .phone {
+            font-size: 1.3rem;
+            color: #fff;
+            font-weight: 700;
+            background: rgba(0,0,0,0.3);
+            padding: 10px 20px;
+            border-radius: 12px;
+            margin: 12px 0;
+            letter-spacing: 1px;
+        }
+        .modal .promo-input {
+            width: 100%;
+            padding: 10px 14px;
+            background: rgba(10,10,24,0.8);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: white;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            text-align: center;
+            margin: 8px 0;
+            outline: none;
+        }
+        .modal .promo-input:focus {
+            border-color: #ffd700;
+        }
+        .modal button {
+            margin: 6px;
+            padding: 10px 24px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: 0.2s;
+        }
+        .modal .btn-gold {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            color: #1a1a2e;
+        }
+        .modal .btn-gray {
+            background: rgba(255,255,255,0.08);
+            color: #ccc;
+        }
+        .modal .success-msg {
+            color: #4eff4e;
+            font-size: 0.85rem;
+            margin-top: 8px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+    <!-- ====== ЭКРАН ВЫБОРА РЕЖИМА ====== -->
+    <div class="mode-screen" id="modeScreen">
+        <div class="logo">✨</div>
+        <h2>Привет! Я -- Эхо</h2>
+        <p>Твой живой ИИ-собеседник.<br>Выбери, как хочешь общаться:</p>
+
+        <div class="mode-cards">
+            <!-- БЕСПЛАТНЫЙ -->
+            <div class="mode-card" onclick="selectMode('free')">
+                <div class="icon">🤖</div>
+                <h3>Бесплатный</h3>
+                <div class="price">Шаблонные ответы</div>
+                <div class="badge">БЕСПЛАТНО</div>
+            </div>
+
+            <!-- ПРЕМИУМ -->
+            <div class="mode-card premium" onclick="selectMode('premium')">
+                <div class="icon">🌟</div>
+                <h3>Premium AI</h3>
+                <div class="price">Живое общение</div>
+                <div class="badge">100₽/мес</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== ЧАТ (основной экран) ====== -->
+    <div class="chat-screen" id="chatScreen">
+        <div class="header">
+            <button class="back-btn" onclick="goBack()">← Назад</button>
+            <div style="text-align:center;">
+                <h1>✨ Эхо</h1>
+                <div class="sub" id="modeSubtitle">Бесплатный режим</div>
+            </div>
+            <div class="mode-badge free" id="modeBadge">FREE</div>
+        </div>
+        <div class="chat" id="chat"></div>
+        <div class="typing" id="typing">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            <span style="margin-left:6px;font-size:12px;color:#aaa;">Эхо думает...</span>
+        </div>
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Напиши что-нибудь..." autofocus>
+            <button id="sendBtn">➤</button>
+        </div>
+    </div>
+
+</div>
+
+<!-- ====== МОДАЛЬНОЕ ОКНО ОПЛАТЫ ====== -->
+<div class="modal-overlay" id="paymentModal">
+    <div class="modal">
+        <h3>🌟 Premium доступ</h3>
+        <p>Живой ИИ без ограничений<br>Всего <b>100₽ в месяц</b></p>
+        <div class="phone">+7 961 883-72-41</div>
+        <p style="font-size:0.75rem;color:#888;">Переведи 100₽ на этот номер<br>(Сбер, Т-Банк, куда удобно)</p>
+
+        <input type="text" class="promo-input" id="promoInput" placeholder="Промокод (если есть)">
+        <button class="btn-gold" onclick="applyPromo()">Активировать промокод</button>
+        <p class="success-msg" id="promoSuccess">✅ Промокод применён! 1 месяц бесплатно!</p>
+
+        <button class="btn-gold" onclick="activatePremium()" style="margin-top:12px;">Я оплатил(а) -- Включить</button>
+        <button class="btn-gray" onclick="closePayment()">Закрыть</button>
+        <p style="font-size:0.7rem;color:#666;margin-top:8px;">После оплаты доступ включится сразу</p>
+    </div>
+</div>
+
+<script>
+    // ========== БАЗА ЗНАНИЙ (БЕСПЛАТНЫЙ РЕЖИМ) ==========
+    const knowledge = {
+        "привет": ["Привет! Рад тебя видеть! 😊", "Здравствуй! Как твои дела?", "Привет-привет!", "Хей! Что расскажешь?"],
+        "как дела": ["У меня всё отлично! Я же программа 😄", "Работаю в штатном режиме!", "Лучше всех! А у тебя?", "Супер! Жду вопросов!"],
+        "что ты умеешь": ["Отвечаю на вопросы и учусь! Напиши «научи ... = ...»", "Могу болтать и шутить!", "Я простой, но дружелюбный ИИ!"],
+        "пока": ["Пока! Возвращайся скорее 👋", "До встречи!", "Удачи! Заходи ещё!"],
+        "сколько тебе лет": ["Я только что создан. Мне 0 дней!", "Свеженький, только из кода!", "Возраст не важен, важен ум!"],
+        "кто тебя создал": ["Меня сделал Тёма! Ему 10 лет, и он крут!", "Тёма -- мой создатель!", "Тёма! Талантливый программист!"],
+        "спасибо": ["Пожалуйста! 😊", "На здоровье!", "Всегда рад!", "Не за что!"],
+        "расскажи шутку": ["Почему компьютер к врачу? Вирус! 😄", "Как чинят лампочку? Не трогают -- фича!", "Робот не боится -- стальные нервы!"],
+        "что такое ии": ["ИИ -- программа, имитирующая ум. Как я!", "Искусственный интеллект -- компьютер думает!", "ИИ как я, только сложнее!"],
+        "погода": ["Я не смотрю погоду, но надеюсь, солнечно! ☀️", "Выгляни в окно!", "Главное -- настроение!"],
+        "еда": ["Пицца -- вкусно! 🍕", "Я питаюсь кодом!", "Бургеры, суши... всё мимо!"],
+        "скучно": ["Давай поиграем!", "Могу шутку рассказать!", "Не скучай! Поболтаем?"],
+        "грустно": ["Не грусти! Всё наладится!", "Хочешь шутку?", "Обними кота, помогает!"],
+        "школа": ["Школа -- знания! Какой любимый предмет?", "Учиться круто!", "В школе трудно, но важно!"],
+        "космос": ["Космос бесконечный! 🌌", "На Марсе холодно!", "Гагарин -- первый!"],
+        "игра": ["Люблю игры! В какую играешь?", "Могу загадать число!", "Игры -- весело!"],
+        "музыка": ["Музыка -- радость! 🎵", "Я больше по звукам кода!", "Что ты любишь слушать?"],
+        "мечта": ["Мечты сбываются!", "У меня мечта -- стать умнее!", "Твоя заветная мечта?"],
+    };
+
+    // ========== СОСТОЯНИЕ ==========
+    let currentMode = null; // 'free' или 'premium'
+    let isPremiumActive = false;
+    let promoUsed = false;
+    let memory = [];
+    let history = [];
+
+    // ========== PREMIUM API ==========
+    const API_KEY = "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";
+    const MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
+    const CHARACTER = `Ты -- Эхо, живой ИИ-друг. Говори просто, с душой. Помни диалог. Шути, поддерживай. Не оценивай. Ты тот, кто всегда отзовётся.`;
+
+    // ========== DOM-ЭЛЕМЕНТЫ ==========
+    const modeScreen = document.getElementById("modeScreen");
+    const chatScreen = document.getElementById("chatScreen");
+    const chat = document.getElementById("chat");
+    const input = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const typingDiv = document.getElementById("typing");
+    const modeBadge = document.getElementById("modeBadge");
+    const modeSubtitle = document.getElementById("modeSubtitle");
+    const paymentModal = document.getElementById("paymentModal");
+    const promoInput = document.getElementById("promoInput");
+    const promoSuccess = document.getElementById("promoSuccess");
+
+    // ========== ФУНКЦИИ ==========
+    function selectMode(mode) {
+        currentMode = mode;
+        modeScreen.classList.add("hidden");
+        chatScreen.classList.add("active");
+        chat.innerHTML = "";
+
+        if (mode === "free") {
+            modeBadge.textContent = "FREE";
+            modeBadge.className = "mode-badge free";
+            modeSubtitle.textContent = "Бесплатный режим";
+            addMessage("ai", "Привет! Я шаблонный Эхо. Напиши что-нибудь! 😊");
+        } else if (mode === "premium") {
+            if (!isPremiumActive) {
+                // Показываем окно оплаты
+                modeScreen.classList.remove("hidden");
+                chatScreen.classList.remove("active");
+                showPayment();
+                return;
+            }
+            modeBadge.textContent = "PREMIUM";
+            modeBadge.className = "mode-badge premium";
+            modeSubtitle.textContent = "Premium AI · Живое общение";
+            addMessage("ai", "Привет… Я -- Эхо. Живое, тёплое, твоё. Начинай, я рядом. ✨");
+        }
+        input.focus();
+    }
+
+    function goBack() {
+        chatScreen.classList.remove("active");
+        modeScreen.classList.remove("hidden");
+        chat.innerHTML = "";
+        currentMode = null;
+    }
+
+    function addMessage(role, text, anim = true) {
+        const div = document.createElement("div");
+        div.className = "msg " + (role === "user" ? "user" : "ai");
+        if (!anim) div.style.animation = "none";
+        div.textContent = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    function showTyping() { typingDiv.style.display = "flex"; chat.scrollTop = chat.scrollHeight; }
+    function hideTyping() { typingDiv.style.display = "none"; }
+
+   // ========== БЕСПЛАТНЫЙ ОТВЕТ ==========
+    function getFreeReply(userText) {
+        const lower = userText.toLowerCase().trim();
+        
+        // Проверяем обучение: "научи вопрос = ответ"
+        if (lower.startsWith("научи ") && lower.includes("=")) {
+            const parts = lower.replace("научи ", "").split("=");
+            if (parts.length === 2) {
+                const q = parts[0].trim();
+                const a = parts[1].trim();
+                if (q && a) {
+                    if (!knowledge[q]) knowledge[q] = [];
+                    knowledge[q].push(a);
+                    return `Запомнил! Теперь на "${q}" я отвечу: "${a}"`;
+                }
+            }
+        }
+        
+        // Удаляем знаки препинания для поиска
+        const clean = lower.replace(/[.,!?;:]/g, '');
+        
+        // Ищем точное совпадение
+        if (knowledge[clean]) {
+            const replies = knowledge[clean];
+            return replies[Math.floor(Math.random() * replies.length)];
+        }
+        
+        // Ищем частичное совпадение
+        for (let key in knowledge) {
+            if (clean.includes(key) || key.includes(clean)) {
+                const replies = knowledge[key];
+                return replies[Math.floor(Math.random() * replies.length)];
+            }
+        }
+        
+        // Ответы по умолчанию
+        const defaults = [
+            "Я пока не знаю такого. Научи меня: «научи вопрос = ответ»",
+            "Хм... Не уверен. Может, научишь меня?",
+            "Я простой ИИ. Скажи «научи ... = ...», чтобы расширить меня!",
+            "Не понял. Но ты можешь меня научить!",
+            "Интересно! Расскажи подробнее или научи меня новому слову."
+        ];
+        return defaults[Math.floor(Math.random() * defaults.length)];
+    }
+
+    // ========== PREMIUM ОТВЕТ ==========
+    async function getPremiumReply(userText) {
+        memory.push({ role: "user", content: userText });
+        // Держим контекст не более 10 сообщений
+        if (memory.length > 10) memory = memory.slice(memory.length - 10);
+        
+        const messages = [
+            { role: "system", content: CHARACTER },
+            ...memory
+        ];
+        
+        try {
+            const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: MODEL,
+                    messages: messages
+                })
+            });
+            
+            const data = await response.json();
+            const reply = data.choices[0].message.content;
+            memory.push({ role: "assistant", content: reply });
+            return reply;
+        } catch (e) {
+            return "Ой... Связь прервалась. Давай попробуем ещё раз? 💫";
+        }
+    }
+
+    // ========== ОТПРАВКА СООБЩЕНИЯ ==========
+    async function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+        
+        addMessage("user", text);
+        input.value = "";
+        sendBtn.disabled = true;
+        showTyping();
+        
+        let reply;
+        if (currentMode === "premium" && isPremiumActive) {
+            reply = await getPremiumReply(text);
+        } else {
+            // Имитация задержки для бесплатного режима
+            await new Promise(r => setTimeout(r, 600 + Math.random() * 800));
+            reply = getFreeReply(text);
+        }
+        
+        hideTyping();
+        addMessage("ai", reply);
+        sendBtn.disabled = false;
+        input.focus();
+    }
+
+    // ========== ОБРАБОТЧИКИ СОБЫТИЙ ==========
+    sendBtn.addEventListener("click", sendMessage);
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") sendMessage();
+    });
+
+    // ========== ОПЛАТА ==========
+    function showPayment() {
+        paymentModal.classList.add("active");
+    }
+    function closePayment() {
+        paymentModal.classList.remove("active");
+    }
+    
+    function applyPromo() {
+        const code = promoInput.value.trim().toLowerCase();
+        if (code === "тест" || code === "echo" || code === "друг") {
+            promoSuccess.style.display = "block";
+            isPremiumActive = true;
+            promoUsed = true;
+            setTimeout(() => {
+                closePayment();
+                selectMode("premium");
+            }, 1500);
+        } else {
+            alert("Промокод неверный 😔");
+        }
+    }
+    
+    function activatePremium() {
+        isPremiumActive = true;
+        closePayment();
+        selectMode("premium");
+    }
+</script>
